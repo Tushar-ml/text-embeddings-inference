@@ -1,0 +1,59 @@
+[package]
+name = "text-embeddings-worker"
+description = "TEI inference worker (gRPC backend)"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+homepage.workspace = true
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "text-embeddings-worker"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true }
+hf-hub = { workspace = true }
+metrics = { workspace = true }
+metrics-exporter-prometheus = "0.15.1"
+serde = { workspace = true }
+serde_json = { workspace = true }
+text-embeddings-backend = { path = "../backends", features = ["clap"] }
+text-embeddings-core = { path = "../core" }
+tokio = { workspace = true, features = ["macros", "signal", "net"] }
+tracing = { workspace = true }
+tracing-subscriber = { version = "0.3.16", features = ["json", "env-filter"] }
+uuid = { version = "1.10", features = ["v4"] }
+prost = "0.12"
+tonic = { version = "0.11", features = ["transport"] }
+http = "1.0"
+cudarc = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+mimalloc = { version = "*", features = ["no_thp"] }
+
+[build-dependencies]
+tonic-build = "0.11"
+
+[features]
+default = ["candle", "dynamic-linking"]
+metal = ["text-embeddings-backend/metal"]
+mkl = ["text-embeddings-backend/mkl"]
+accelerate = ["text-embeddings-backend/accelerate"]
+python = ["text-embeddings-backend/python"]
+ort = ["text-embeddings-backend/ort"]
+candle = ["text-embeddings-backend/candle"]
+# Ampere–Hopper CUDA + Flash Attention v2 (candle_flash_attn); on sm_90, prefer candle-cuda-hopper (v3).
+candle-cuda = ["candle", "text-embeddings-backend/flash-attn", "dep:cudarc"]
+candle-cuda-hopper = ["candle", "text-embeddings-backend/flash-attn-v3", "dep:cudarc"]
+candle-cuda-turing = ["candle", "text-embeddings-backend/flash-attn-v1", "dep:cudarc"]
+candle-cuda-volta = ["candle", "text-embeddings-backend/cuda", "dep:cudarc"]
+static-linking = ["cudarc?/static-linking"]
+dynamic-linking = ["cudarc?/dynamic-linking"]

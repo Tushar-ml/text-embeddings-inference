@@ -33,6 +33,8 @@ WORKDIR /usr/src
 COPY backends backends
 COPY core core
 COPY router router
+COPY worker worker
+COPY frontend frontend
 COPY Cargo.toml ./
 COPY Cargo.lock ./
 
@@ -92,6 +94,8 @@ RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
 COPY backends backends
 COPY core core
 COPY router router
+COPY worker worker
+COPY frontend frontend
 COPY Cargo.toml ./
 COPY Cargo.lock ./
 
@@ -130,9 +134,17 @@ RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
     if [ ${CUDA_COMPUTE_CAP} -ge 75 -a ${CUDA_COMPUTE_CAP} -lt 80 ]; \
     then \
-    cargo build --release --bin text-embeddings-router -F candle-cuda-turing -F static-linking -F grpc --no-default-features && sccache -s; \
+    cargo build --release \
+        --bin text-embeddings-router \
+        --bin text-embeddings-frontend \
+        --bin text-embeddings-worker \
+        -F candle-cuda-turing -F static-linking -F grpc --no-default-features && sccache -s; \
     else \
-    cargo build --release --bin text-embeddings-router -F candle-cuda -F static-linking -F grpc --no-default-features && sccache -s; \
+    cargo build --release \
+        --bin text-embeddings-router \
+        --bin text-embeddings-frontend \
+        --bin text-embeddings-worker \
+        -F candle-cuda -F static-linking -F grpc --no-default-features && sccache -s; \
     fi;
 
 FROM nvidia/cuda:12.9.1-runtime-ubuntu24.04 AS base
@@ -156,6 +168,8 @@ COPY --chmod=775 cuda-entrypoint.sh entrypoint.sh
 FROM base AS grpc
 
 COPY --from=grpc-builder /usr/src/target/release/text-embeddings-router /usr/local/bin/text-embeddings-router
+COPY --from=grpc-builder /usr/src/target/release/text-embeddings-frontend /usr/local/bin/text-embeddings-frontend
+COPY --from=grpc-builder /usr/src/target/release/text-embeddings-worker /usr/local/bin/text-embeddings-worker
 
 ENTRYPOINT ["./entrypoint.sh"]
 CMD ["--json-output"]
@@ -163,5 +177,7 @@ CMD ["--json-output"]
 FROM base
 
 COPY --from=http-builder /usr/src/target/release/text-embeddings-router /usr/local/bin/text-embeddings-router
+COPY --from=grpc-builder /usr/src/target/release/text-embeddings-frontend /usr/local/bin/text-embeddings-frontend
+COPY --from=grpc-builder /usr/src/target/release/text-embeddings-worker /usr/local/bin/text-embeddings-worker
 ENTRYPOINT ["./entrypoint.sh"]
 CMD ["--json-output"]

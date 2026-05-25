@@ -13,6 +13,8 @@ FROM chef AS planner
 COPY backends backends
 COPY core core
 COPY router router
+COPY worker worker
+COPY frontend frontend
 COPY Cargo.toml ./
 COPY Cargo.lock ./
 
@@ -48,6 +50,8 @@ RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
 COPY backends backends
 COPY core core
 COPY router router
+COPY worker worker
+COPY frontend frontend
 COPY Cargo.toml ./
 COPY Cargo.lock ./
 
@@ -69,7 +73,11 @@ COPY proto proto
 
 RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
-    cargo build --release --bin text-embeddings-router --features ort,candle,mkl,static-linking,grpc --no-default-features && sccache -s
+    cargo build --release \
+        --bin text-embeddings-router \
+        --bin text-embeddings-frontend \
+        --bin text-embeddings-worker \
+        --features ort,candle,mkl,static-linking,grpc --no-default-features && sccache -s
 
 FROM debian:bookworm-slim AS base
 
@@ -102,6 +110,8 @@ COPY --from=builder /usr/src/libfakeintel.so /usr/local/libfakeintel.so
 FROM base AS grpc
 
 COPY --from=grpc-builder /usr/src/target/release/text-embeddings-router /usr/local/bin/text-embeddings-router
+COPY --from=grpc-builder /usr/src/target/release/text-embeddings-frontend /usr/local/bin/text-embeddings-frontend
+COPY --from=grpc-builder /usr/src/target/release/text-embeddings-worker /usr/local/bin/text-embeddings-worker
 
 ENTRYPOINT ["text-embeddings-router"]
 CMD ["--json-output"]
@@ -109,6 +119,8 @@ CMD ["--json-output"]
 FROM base AS http
 
 COPY --from=http-builder /usr/src/target/release/text-embeddings-router /usr/local/bin/text-embeddings-router
+COPY --from=grpc-builder /usr/src/target/release/text-embeddings-frontend /usr/local/bin/text-embeddings-frontend
+COPY --from=grpc-builder /usr/src/target/release/text-embeddings-worker /usr/local/bin/text-embeddings-worker
 
 ENTRYPOINT ["text-embeddings-router"]
 CMD ["--json-output"]

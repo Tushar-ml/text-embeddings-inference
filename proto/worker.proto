@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package worker.v1;
+
+// Internal API between TEI frontend and TEI inference workers (TCP).
+service WorkerService {
+  rpc BatchPredict (BatchRequest) returns (BatchPredictResponse);
+  rpc BatchEmbed (BatchRequest) returns (BatchEmbedResponse);
+  rpc Health (HealthRequest) returns (HealthResponse);
+  rpc Info (InfoRequest) returns (InfoResponse);
+}
+
+message BatchRequest {
+  repeated uint32 input_ids = 1;
+  repeated uint32 token_type_ids = 2;
+  repeated uint32 position_ids = 3;
+  // Length must be batch_size + 1, first element 0 (CSR cumulative lengths).
+  repeated uint32 cu_seq_lengths = 4;
+  uint32 max_length = 5;
+  repeated uint32 pooled_indices = 6;
+  repeated uint32 raw_indices = 7;
+}
+
+message Score {
+  repeated float values = 1;
+}
+
+message Embedding {
+  repeated float values = 1;
+}
+
+message FloatVec {
+  repeated float data = 1;
+}
+
+/// One embedding result per logical sequence index in the [`BatchRequest`].
+message EmbedOutput {
+  oneof variant {
+    /// Pooled vector (CLS / mean / last-token / SPLADE before sparsification on client).
+    FloatVec pooled = 1;
+    /// Per-token embeddings (e.g. `embed_all`).
+    TokenSequence tokens = 2;
+  }
+}
+
+message TokenSequence {
+  repeated FloatVec token_vectors = 1;
+}
+
+message BatchPredictResponse {
+  repeated Score scores = 1;
+}
+
+message BatchEmbedResponse {
+  repeated EmbedOutput outputs = 1;
+}
+
+message HealthRequest {}
+
+message HealthResponse {}
+
+message InfoRequest {}
+
+message InfoResponse {
+  string model_dtype = 1;
+  WorkerModelKind model_kind = 2;
+  bool padded_model = 3;
+  /// 0 means "unset" (same as omitting backend max batch hint).
+  uint32 max_batch_size_backend = 4;
+}
+
+message WorkerModelKind {
+  oneof kind {
+    ClassifierProto classifier = 1;
+    EmbeddingProto embedding = 2;
+  }
+}
+
+message ClassifierProto {
+  map<string, string> id2label = 1;
+  bool is_reranker = 2;
+}
+
+message EmbeddingProto {
+  string pooling = 1;
+}

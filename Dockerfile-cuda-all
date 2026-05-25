@@ -27,6 +27,8 @@ WORKDIR /usr/src
 COPY backends backends
 COPY core core
 COPY router router
+COPY worker worker
+COPY frontend frontend
 COPY Cargo.toml ./
 COPY Cargo.lock ./
 
@@ -76,38 +78,70 @@ RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
 COPY backends backends
 COPY core core
 COPY router router
+COPY worker worker
+COPY frontend frontend
 COPY Cargo.toml ./
 COPY Cargo.lock ./
 
+# Install protoc (needed by tonic_build in frontend/worker build.rs)
+RUN curl -OL https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protoc-21.12-linux-x86_64.zip && \
+    unzip -o protoc-21.12-linux-x86_64.zip -d /usr/local bin/protoc && \
+    unzip -o protoc-21.12-linux-x86_64.zip -d /usr/local 'include/*' && \
+    rm -f protoc-21.12-linux-x86_64.zip
+
+COPY proto proto
+
+# ── frontend (CUDA-free; built once) ──────────────────────────────────────────
+RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
+    cargo build --release --bin text-embeddings-frontend && sccache -s;
+
+# ── router + worker per compute capability ─────────────────────────────────────
 RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
     CUDA_COMPUTE_CAP=75 cargo build --release --bin text-embeddings-router -F candle-cuda-turing && sccache -s;
 
 RUN mv /usr/src/target/release/text-embeddings-router /usr/src/target/release/text-embeddings-router-75
+RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
+    CUDA_COMPUTE_CAP=75 cargo build --release --bin text-embeddings-worker -F candle-cuda-turing && sccache -s;
+RUN mv /usr/src/target/release/text-embeddings-worker /usr/src/target/release/text-embeddings-worker-75
 
 RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
     CUDA_COMPUTE_CAP=80 cargo build --release --bin text-embeddings-router -F candle-cuda && sccache -s;
-
 RUN mv /usr/src/target/release/text-embeddings-router /usr/src/target/release/text-embeddings-router-80
+RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
+    CUDA_COMPUTE_CAP=80 cargo build --release --bin text-embeddings-worker -F candle-cuda && sccache -s;
+RUN mv /usr/src/target/release/text-embeddings-worker /usr/src/target/release/text-embeddings-worker-80
 
 RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
     CUDA_COMPUTE_CAP=90 cargo build --release --bin text-embeddings-router -F candle-cuda && sccache -s;
-
 RUN mv /usr/src/target/release/text-embeddings-router /usr/src/target/release/text-embeddings-router-90
+RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
+    CUDA_COMPUTE_CAP=90 cargo build --release --bin text-embeddings-worker -F candle-cuda && sccache -s;
+RUN mv /usr/src/target/release/text-embeddings-worker /usr/src/target/release/text-embeddings-worker-90
 
 RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
     CUDA_COMPUTE_CAP=100 cargo build --release --bin text-embeddings-router -F candle-cuda && sccache -s;
-
 RUN mv /usr/src/target/release/text-embeddings-router /usr/src/target/release/text-embeddings-router-100
+RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
+    CUDA_COMPUTE_CAP=100 cargo build --release --bin text-embeddings-worker -F candle-cuda && sccache -s;
+RUN mv /usr/src/target/release/text-embeddings-worker /usr/src/target/release/text-embeddings-worker-100
 
 RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
     --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
     CUDA_COMPUTE_CAP=120 cargo build --release --bin text-embeddings-router -F candle-cuda && sccache -s;
-
 RUN mv /usr/src/target/release/text-embeddings-router /usr/src/target/release/text-embeddings-router-120
+RUN --mount=type=secret,id=actions_results_url,env=ACTIONS_RESULTS_URL \
+    --mount=type=secret,id=actions_runtime_token,env=ACTIONS_RUNTIME_TOKEN \
+    CUDA_COMPUTE_CAP=120 cargo build --release --bin text-embeddings-worker -F candle-cuda && sccache -s;
+RUN mv /usr/src/target/release/text-embeddings-worker /usr/src/target/release/text-embeddings-worker-120
 
 FROM nvidia/cuda:12.9.1-runtime-ubuntu24.04 AS base
 
@@ -130,6 +164,12 @@ COPY --from=builder /usr/src/target/release/text-embeddings-router-80 /usr/local
 COPY --from=builder /usr/src/target/release/text-embeddings-router-90 /usr/local/bin/text-embeddings-router-90
 COPY --from=builder /usr/src/target/release/text-embeddings-router-100 /usr/local/bin/text-embeddings-router-100
 COPY --from=builder /usr/src/target/release/text-embeddings-router-120 /usr/local/bin/text-embeddings-router-120
+COPY --from=builder /usr/src/target/release/text-embeddings-frontend /usr/local/bin/text-embeddings-frontend
+COPY --from=builder /usr/src/target/release/text-embeddings-worker-75 /usr/local/bin/text-embeddings-worker-75
+COPY --from=builder /usr/src/target/release/text-embeddings-worker-80 /usr/local/bin/text-embeddings-worker-80
+COPY --from=builder /usr/src/target/release/text-embeddings-worker-90 /usr/local/bin/text-embeddings-worker-90
+COPY --from=builder /usr/src/target/release/text-embeddings-worker-100 /usr/local/bin/text-embeddings-worker-100
+COPY --from=builder /usr/src/target/release/text-embeddings-worker-120 /usr/local/bin/text-embeddings-worker-120
 
 COPY --chmod=775 cuda-all-entrypoint.sh entrypoint.sh
 

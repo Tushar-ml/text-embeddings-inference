@@ -27,6 +27,7 @@ length of 512 tokens:
 
 ## Table of contents
 
+- [Split frontend / worker](#split-frontend--worker)
 - [Get Started](#get-started)
     - [Supported Models](#supported-models)
     - [Docker](#docker)
@@ -109,7 +110,8 @@ Below are some examples of the currently supported models:
 | Re-Ranking         | XLM-RoBERTa | [BAAI/bge-reranker-large](https://huggingface.co/BAAI/bge-reranker-large)                                       |
 | Re-Ranking         | XLM-RoBERTa | [BAAI/bge-reranker-base](https://huggingface.co/BAAI/bge-reranker-base)                                         |
 | Re-Ranking         | GTE         | [Alibaba-NLP/gte-multilingual-reranker-base](https://huggingface.co/Alibaba-NLP/gte-multilingual-reranker-base) |
-| Re-Ranking         | ModernBert  | [Alibaba-NLP/gte-reranker-modernbert-base](https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base) |
+| Re-Ranking         | ModernBert  | [Alibaba-NLP/gte-reranker-modernbert-base](https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base)     |
+| Re-Ranking         | Qwen3       | [Qwen3/Qwen3-Reranker-0.6B](https://huggingface.co/Qwen/Qwen3-Reranker-0.6B)                                    |
 | Sentiment Analysis | RoBERTa     | [SamLowe/roberta-base-go_emotions](https://huggingface.co/SamLowe/roberta-base-go_emotions)                     |
 
 ### Docker
@@ -494,6 +496,10 @@ docker run --gpus all -p 8080:80 -v $volume:/data --pull always ghcr.io/huggingf
 grpcurl -d '{"inputs": "What is Deep Learning"}' -plaintext 0.0.0.0:8080 tei.v1.Embed/Embed
 ```
 
+## Split frontend / worker
+
+For deployments that split **HTTP + tokenization** from **model inference** (separate **`text-embeddings-frontend`** and **`text-embeddings-worker`** binaries over internal gRPC **`proto/worker.proto`**), see **[FRONTEND_WORKER.md](./FRONTEND_WORKER.md)** — architecture, discovery, CUDA feature flags (`candle-cuda`, `candle-cuda-hopper`), and manual testing steps.
+
 ## Local install
 
 ### Apple Silicon (Homebrew)
@@ -656,3 +662,4 @@ For full setup instructions, see the **[AMD Instinct GPU guide](https://huggingf
 
 - [Set up an Inference Endpoint with TEI](https://huggingface.co/learn/cookbook/automatic_embedding_tei_inference_endpoints)
 - [RAG containers with TEI](https://github.com/plaggy/rag-containers)
+

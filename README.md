@@ -27,6 +27,7 @@ length of 512 tokens:
 
 ## Table of contents
 
+- [Split frontend / worker](#split-frontend--worker)
 - [Get Started](#get-started)
     - [Supported Models](#supported-models)
     - [Docker](#docker)
@@ -494,6 +495,10 @@ docker run --gpus all -p 8080:80 -v $volume:/data --pull always ghcr.io/huggingf
 ```shell
 grpcurl -d '{"inputs": "What is Deep Learning"}' -plaintext 0.0.0.0:8080 tei.v1.Embed/Embed
 ```
+
+## Split frontend / worker
+
+For deployments that split **HTTP + tokenization** from **model inference** (separate **`text-embeddings-frontend`** and **`text-embeddings-worker`** binaries over internal gRPC **`proto/worker.proto`**), see **[FRONTEND_WORKER.md](./FRONTEND_WORKER.md)** — architecture, discovery, CUDA feature flags (`candle-cuda`, `candle-cuda-hopper`), and manual testing steps.
 
 ## Local install
 

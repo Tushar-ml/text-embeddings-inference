@@ -1,3 +1,4 @@
+pub mod batch_builder;
 pub mod download;
 pub mod infer;
 pub mod queue;

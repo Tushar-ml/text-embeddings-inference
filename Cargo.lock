@@ -551,6 +551,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "candle-flash-attn-3"
+version = "0.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d952728fd456ab48f94ed46e0ef761e5b68bdd7eba5d45cb0638eb37f7d700c"
+dependencies = [
+ "anyhow",
+ "candle-core",
+ "half",
+ "num_cpus",
+ "rayon",
+]
+
+[[package]]
 name = "candle-flash-attn-v1"
 version = "0.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4513,6 +4526,7 @@ dependencies = [
  "candle-core",
  "candle-cublaslt",
  "candle-flash-attn",
+ "candle-flash-attn-3",
  "candle-flash-attn-v1",
  "candle-index-select-cu",
  "candle-layer-norm",
@@ -4592,6 +4606,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "text-embeddings-frontend"
+version = "1.9.3"
+dependencies = [
+ "anyhow",
+ "axum 0.7.9",
+ "base64 0.22.1",
+ "clap",
+ "futures",
+ "hf-hub",
+ "http 1.3.1",
+ "libc",
+ "metrics",
+ "metrics-exporter-prometheus",
+ "mimalloc",
+ "num_cpus",
+ "prost 0.12.6",
+ "serde",
+ "serde_json",
+ "simsimd",
+ "text-embeddings-backend-core",
+ "text-embeddings-core",
+ "thiserror 1.0.69",
+ "tokenizers",
+ "tokio",
+ "tokio-stream",
+ "tonic 0.11.0",
+ "tonic-build 0.11.0",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "utoipa",
+ "utoipa-swagger-ui",
+]
+
+[[package]]
 name = "text-embeddings-router"
 version = "1.9.3"
 dependencies = [
@@ -4641,6 +4690,32 @@ dependencies = [
  "utoipa-swagger-ui",
  "veil",
  "vergen",
+]
+
+[[package]]
+name = "text-embeddings-worker"
+version = "1.9.3"
+dependencies = [
+ "anyhow",
+ "clap",
+ "cudarc",
+ "hf-hub",
+ "http 1.3.1",
+ "libc",
+ "metrics",
+ "metrics-exporter-prometheus",
+ "mimalloc",
+ "prost 0.12.6",
+ "serde",
+ "serde_json",
+ "text-embeddings-backend",
+ "text-embeddings-core",
+ "tokio",
+ "tonic 0.11.0",
+ "tonic-build 0.11.0",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
